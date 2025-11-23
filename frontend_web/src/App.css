@@ -1,0 +1,171 @@
+:root {
+  /* Default to Dark Theme (Matches main.py 'dark' dict) */
+  --bg: #071023;
+  --panel: #0f1a2a;
+  --card: #162636;
+  --text: #e6eef6;
+  --accent: #4fa8ff;
+  --muted: #92a7c3;
+  --border: rgba(255, 255, 255, 0.1);
+  --table-head: #1e293b;
+  --table-hover: #2563eb;
+}
+
+body.light {
+  /* Matches main.py 'light' dict */
+  --bg: #f6f9fc;
+  --panel: #ffffff;
+  --card: #f1f5f9;
+  --text: #071425;
+  --accent: #2563eb;
+  --muted: #5b6b7a;
+  --border: rgba(7, 20, 34, 0.1);
+  --table-head: #e2e8f0;
+  --table-hover: #bfdbfe;
+}
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  transition: background-color 0.3s, color 0.3s;
+}
+
+/* --- UTILITIES --- */
+.btn {
+  background-color: var(--accent);
+  color: #ffffff;
+  font-weight: bold;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.btn:hover { opacity: 0.9; }
+.btn:disabled { background-color: var(--muted); cursor: not-allowed; }
+
+.btn-ghost {
+  background-color: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+.btn-ghost:hover { background-color: rgba(79, 168, 255, 0.1); }
+
+.input {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--text);
+  outline: none;
+}
+.input:focus { border-color: var(--accent); }
+
+/* --- LOGIN SCREEN --- */
+.login-container {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.login-card {
+  background-color: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 40px;
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  text-align: center;
+}
+.login-title { font-size: 24px; font-weight: bold; margin: 0; }
+.login-sub { color: var(--accent); font-size: 14px; margin-bottom: 10px; }
+.error-msg { color: #ff5555; font-size: 12px; }
+
+/* --- DASHBOARD --- */
+.dashboard {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  height: 100vh;
+}
+
+/* Header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.header-title h1 { font-size: 24px; margin: 0; }
+.header-title p { color: var(--muted); font-size: 14px; margin: 0; }
+.controls { display: flex; gap: 10px; }
+
+/* Chart Card */
+.chart-card {
+  background-color: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 15px;
+  height: 350px;
+  position: relative;
+}
+
+/* Table Section */
+.table-container {
+  flex: 1;
+  overflow: auto;
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+thead {
+  background-color: var(--table-head);
+  position: sticky;
+  top: 0;
+}
+th {
+  padding: 12px;
+  text-align: center;
+  font-weight: bold;
+  font-size: 11pt; /* Matching desktop */
+  color: var(--text);
+}
+td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  font-size: 14px;
+}
+tr:hover td {
+  background-color: var(--table-hover);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+/* --- MODAL --- */
+.modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+}
+.modal-content {
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  width: 500px;
+  max-height: 80vh;
+  display: flex; flex-direction: column; gap: 15px;
+}
+.close-btn { align-self: flex-end; margin-top: 10px; }

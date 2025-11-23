@@ -1,0 +1,12 @@
+Django
+djangorestframework
+django-cors-headers
+djangorestframework-simplejwt
+pandas
+matplotlib
+reportlab
+gunicorn
+psycopg2-binary
+dj-database-url
+whitenoise
+psycopg2-binary

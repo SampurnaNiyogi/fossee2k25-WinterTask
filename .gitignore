@@ -1,0 +1,55 @@
+# --- Python & General ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+.env
+
+# --- Django Backend ---
+*.sqlite3
+db.sqlite3
+/backend/db.sqlite3
+/backend/media/
+/backend/static/
+/backend/staticfiles/
+*.log
+
+# --- React Frontend (Web) ---
+node_modules/
+/frontend_web/build/
+/frontend_web/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# production
+/build
+
+# misc
+.DS_Store
+
+# --- Desktop App (PyQt5) ---
+# If you eventually build an executable using PyInstaller
+/frontend_desktop/build/
+/frontend_desktop/dist/
+*.spec
+
+# --- IDE & System Files ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+ehthumbs.db
