@@ -14,10 +14,12 @@ function App() {
   const [token, setToken] = useState(localStorage.getItem('access_token'));
   const [theme, setTheme] = useState('dark');
   
-  // Login State
+  // Auth State
+  const [isLoginView, setIsLoginView] = useState(true); // Toggle between Login and Signup
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState(''); // New field for signup
+  const [authMessage, setAuthMessage] = useState({ type: '', text: '' }); // Consolidated error/success msg
 
   // Dashboard State
   const [tableData, setTableData] = useState([]);
@@ -34,7 +36,6 @@ function App() {
   // --- HELPER: Get Name Robustly ---
   const getEquipmentName = (item) => {
     if (!item) return 'Unknown';
-    // Keys to check for the equipment name
     const keys = ['Name', 'name', 'Equipment Name', 'EquipmentName', 'Equipment'];
     for (const key of keys) {
       if (item[key] !== undefined && item[key] !== null) {
@@ -49,7 +50,6 @@ function App() {
     document.body.className = theme;
   }, [theme]);
 
-  // Initial Load
   useEffect(() => {
     if (token) {
       if (!chartData) updateChartEmpty();
@@ -57,7 +57,6 @@ function App() {
     }
   }, [token]);
 
-  // Search Filtering
   useEffect(() => {
     if (!searchText) {
       setFilteredData(tableData);
@@ -70,19 +69,43 @@ function App() {
     }
   }, [searchText, tableData]);
 
-  // --- LOGIC ---
+  // --- AUTH LOGIC ---
 
-  const handleLogin = async () => {
-    setLoginError('');
-    if (!username || !password) return setLoginError('Please enter credentials');
-    
-    try {
-      const res = await API.post('token/', { username, password });
-      const accessToken = res.data.access;
-      localStorage.setItem('access_token', accessToken);
-      setToken(accessToken);
-    } catch (err) {
-      setLoginError('Invalid credentials or Server Error');
+  const handleAuth = async () => {
+    setAuthMessage({ type: '', text: '' });
+
+    if (!username || !password) {
+      return setAuthMessage({ type: 'error', text: 'Please fill in all fields' });
+    }
+
+    if (isLoginView) {
+      // --- LOGIN FLOW ---
+      try {
+        const res = await API.post('token/', { username, password });
+        const accessToken = res.data.access;
+        localStorage.setItem('access_token', accessToken);
+        setToken(accessToken);
+      } catch (err) {
+        setAuthMessage({ type: 'error', text: 'Invalid credentials or Server Error' });
+      }
+    } else {
+      // --- SIGNUP FLOW ---
+      if (password !== confirmPassword) {
+        return setAuthMessage({ type: 'error', text: 'Passwords do not match' });
+      }
+
+      try {
+        await API.post('register/', { username, password });
+        setAuthMessage({ type: 'success', text: 'Registration successful! Please login.' });
+        setIsLoginView(true); // Switch back to login view
+        setPassword('');
+        setConfirmPassword('');
+      } catch (err) {
+        const errorMsg = err.response?.data?.username 
+          ? `Username: ${err.response.data.username[0]}` 
+          : 'Registration failed. Try a different username.';
+        setAuthMessage({ type: 'error', text: errorMsg });
+      }
     }
   };
 
@@ -91,7 +114,11 @@ function App() {
     setToken(null);
     setTableData([]);
     setSummary(null);
+    setUsername('');
+    setPassword('');
   };
+
+  // --- APP LOGIC ---
 
   const handleUpload = async (e) => {
     const file = e.target.files[0];
@@ -209,7 +236,6 @@ function App() {
       }]
     });
     
-    // Use helper to get name for the chart title
     const name = getEquipmentName(item);
     setChartOptions({
       ...commonOptions,
@@ -219,15 +245,18 @@ function App() {
 
   // --- RENDER ---
 
-  // 1. LOGIN SCREEN
+  // 1. AUTH SCREEN (LOGIN / SIGNUP)
   if (!token) {
     return (
       <div className="login-container">
         <div className="login-card">
           <div>
             <h1 className="login-title">Equipment Visualizer</h1>
-            <div className="login-sub">Sign in to access dashboard</div>
+            <div className="login-sub">
+              {isLoginView ? 'Sign in to access dashboard' : 'Create an account'}
+            </div>
           </div>
+          
           <input 
             className="input" 
             placeholder="Username" 
@@ -238,10 +267,42 @@ function App() {
             placeholder="Password" 
             type="password" 
             value={password} onChange={e => setPassword(e.target.value)} 
-            onKeyDown={e => e.key === 'Enter' && handleLogin()}
+            onKeyDown={e => e.key === 'Enter' && handleAuth()}
           />
-          {loginError && <div className="error-msg">{loginError}</div>}
-          <button className="btn" onClick={handleLogin}>Login</button>
+          
+          {/* Confirm Password only for Signup */}
+          {!isLoginView && (
+            <input 
+              className="input" 
+              placeholder="Confirm Password" 
+              type="password" 
+              value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} 
+              onKeyDown={e => e.key === 'Enter' && handleAuth()}
+            />
+          )}
+
+          {authMessage.text && (
+            <div className="error-msg" style={{ color: authMessage.type === 'error' ? '#ff5555' : '#4fa8ff' }}>
+              {authMessage.text}
+            </div>
+          )}
+
+          <button className="btn" onClick={handleAuth}>
+            {isLoginView ? 'Login' : 'Sign Up'}
+          </button>
+
+          <div style={{ fontSize: '13px', marginTop: '10px' }}>
+            {isLoginView ? "Don't have an account? " : "Already have an account? "}
+            <span 
+              style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 'bold' }}
+              onClick={() => {
+                setIsLoginView(!isLoginView);
+                setAuthMessage({ type: '', text: '' });
+              }}
+            >
+              {isLoginView ? 'Sign up' : 'Login'}
+            </span>
+          </div>
         </div>
       </div>
     );
@@ -306,7 +367,6 @@ function App() {
           <tbody>
             {filteredData.map((row, idx) => (
               <tr key={idx} onClick={() => plotDetails(row)}>
-                {/* Use the helper to display name safely */}
                 <td>{getEquipmentName(row)}</td>
                 <td>{row.Type || row.type}</td>
                 <td>{row.Flowrate || row.flow}</td>

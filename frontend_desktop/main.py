@@ -39,7 +39,10 @@ class EquipmentApp(QMainWindow):
         self.table_data = []
         self.current_distribution = {}
         self.current_theme = "dark"
-        self.current_summary = {} 
+        self.current_summary = {}
+        
+        # Auth State
+        self.is_login_mode = True 
         
         self.initUI()
         self.apply_theme()
@@ -121,7 +124,6 @@ class EquipmentApp(QMainWindow):
     def toggle_theme(self):
         self.current_theme = "light" if self.current_theme == "dark" else "dark"
         self.apply_theme()
-        # Refresh chart based on current state (Selection or Distribution)
         if self.table_data:
             selected_rows = self.table.selectionModel().selectedRows()
             if selected_rows:
@@ -144,39 +146,135 @@ class EquipmentApp(QMainWindow):
         card_layout = QVBoxLayout(card)
         card_layout.setSpacing(15)
 
-        title = QLabel("Equipment Visualizer")
-        title.setObjectName("Heading")
-        title.setAlignment(Qt.AlignCenter)
+        # Labels (Saved to self to update text dynamically)
+        self.login_title = QLabel("Equipment Visualizer")
+        self.login_title.setObjectName("Heading")
+        self.login_title.setAlignment(Qt.AlignCenter)
         
-        subtitle = QLabel("Sign in to access dashboard")
-        subtitle.setObjectName("SubHeading")
-        subtitle.setAlignment(Qt.AlignCenter)
+        self.login_sub = QLabel("Sign in to access dashboard")
+        self.login_sub.setObjectName("SubHeading")
+        self.login_sub.setAlignment(Qt.AlignCenter)
 
         self.user_input = QLineEdit()
         self.user_input.setPlaceholderText("Username")
         self.pass_input = QLineEdit()
         self.pass_input.setPlaceholderText("Password")
         self.pass_input.setEchoMode(QLineEdit.Password)
-        self.pass_input.returnPressed.connect(self.login)
+        self.pass_input.returnPressed.connect(self.handle_auth)
 
-        self.login_btn = QPushButton("Login")
-        self.login_btn.setCursor(Qt.PointingHandCursor)
-        self.login_btn.clicked.connect(self.login)
+        # Confirm Password (Hidden by default)
+        self.confirm_pass_input = QLineEdit()
+        self.confirm_pass_input.setPlaceholderText("Confirm Password")
+        self.confirm_pass_input.setEchoMode(QLineEdit.Password)
+        self.confirm_pass_input.returnPressed.connect(self.handle_auth)
+        self.confirm_pass_input.hide()
+
+        # Action Button
+        self.auth_btn = QPushButton("Login")
+        self.auth_btn.setCursor(Qt.PointingHandCursor)
+        self.auth_btn.clicked.connect(self.handle_auth)
         
+        # Toggle Button
+        self.toggle_auth_btn = QPushButton("Don't have an account? Sign Up")
+        self.toggle_auth_btn.setObjectName("GhostBtn")
+        self.toggle_auth_btn.setCursor(Qt.PointingHandCursor)
+        self.toggle_auth_btn.clicked.connect(self.toggle_auth_mode)
+
         self.error_label = QLabel("")
         self.error_label.setStyleSheet("color: #ff5555; font-size: 12px;")
         self.error_label.setAlignment(Qt.AlignCenter)
 
-        card_layout.addWidget(title)
-        card_layout.addWidget(subtitle)
+        card_layout.addWidget(self.login_title)
+        card_layout.addWidget(self.login_sub)
         card_layout.addWidget(self.user_input)
         card_layout.addWidget(self.pass_input)
+        card_layout.addWidget(self.confirm_pass_input) # Added to layout
         card_layout.addWidget(self.error_label)
-        card_layout.addWidget(self.login_btn)
+        card_layout.addWidget(self.auth_btn)
+        card_layout.addWidget(self.toggle_auth_btn)
 
         layout.addWidget(card)
         self.central_stack.addWidget(page)
 
+    def toggle_auth_mode(self):
+        """Switches between Login and Register UI states."""
+        self.is_login_mode = not self.is_login_mode
+        self.error_label.setText("")
+        self.pass_input.clear()
+        self.confirm_pass_input.clear()
+
+        if self.is_login_mode:
+            self.login_title.setText("Equipment Visualizer")
+            self.login_sub.setText("Sign in to access dashboard")
+            self.auth_btn.setText("Login")
+            self.toggle_auth_btn.setText("Don't have an account? Sign Up")
+            self.confirm_pass_input.hide()
+        else:
+            self.login_title.setText("Create Account")
+            self.login_sub.setText("Register to get started")
+            self.auth_btn.setText("Sign Up")
+            self.toggle_auth_btn.setText("Back to Login")
+            self.confirm_pass_input.show()
+
+    def handle_auth(self):
+        """Router for Login vs Register logic."""
+        if self.is_login_mode:
+            self.login()
+        else:
+            self.register()
+
+    def register(self):
+        username = self.user_input.text()
+        password = self.pass_input.text()
+        confirm = self.confirm_pass_input.text()
+
+        if not username or not password:
+            self.error_label.setText("Please fill all fields")
+            return
+
+        if password != confirm:
+            self.error_label.setText("Passwords do not match")
+            return
+
+        try:
+            res = requests.post(API_URL + "register/", json={"username": username, "password": password})
+            if res.status_code == 201:
+                QMessageBox.information(self, "Success", "Account created successfully! Please login.")
+                self.toggle_auth_mode() # Switch back to login
+            else:
+                try:
+                    # Try to get specific error
+                    err_msg = res.json().get('username', ['Registration failed'])[0]
+                    self.error_label.setText(f"Error: {err_msg}")
+                except:
+                    self.error_label.setText("Registration failed")
+        except:
+            self.error_label.setText("Server unreachable")
+
+    def login(self):
+        username = self.user_input.text()
+        password = self.pass_input.text()
+        
+        if not username or not password:
+            self.error_label.setText("Please enter credentials")
+            return
+
+        try:
+            res = requests.post(API_URL + "token/", json={"username": username, "password": password})
+            if res.status_code == 200:
+                self.token = res.json()['access']
+                self.central_stack.setCurrentWidget(self.dashboard_page)
+                self.plot_empty_state()
+                self.user_input.clear()
+                self.pass_input.clear()
+                self.error_label.setText("")
+            else:
+                self.error_label.setText("Invalid credentials")
+        except:
+            self.error_label.setText("Server unreachable")
+
+    # ... [Rest of the Dashboard Code remains exactly the same as previous file] ...
+    
     def create_dashboard_screen(self):
         self.dashboard_page = QWidget()
         layout = QVBoxLayout(self.dashboard_page)
@@ -213,7 +311,7 @@ class EquipmentApp(QMainWindow):
         self.theme_btn.clicked.connect(self.toggle_theme)
 
         # Action Buttons
-        self.logout_btn = QPushButton("Logout") # NEW BUTTON
+        self.logout_btn = QPushButton("Logout")
         self.logout_btn.setObjectName("GhostBtn")
         self.logout_btn.setCursor(Qt.PointingHandCursor)
         self.logout_btn.clicked.connect(self.logout)
@@ -239,7 +337,7 @@ class EquipmentApp(QMainWindow):
 
         controls_layout.addWidget(self.search_input)
         controls_layout.addWidget(self.theme_btn)
-        controls_layout.addWidget(self.logout_btn) # Added to layout
+        controls_layout.addWidget(self.logout_btn)
         controls_layout.addWidget(self.reset_chart_btn)
         controls_layout.addWidget(self.history_btn)
         controls_layout.addWidget(self.pdf_btn)
@@ -265,11 +363,10 @@ class EquipmentApp(QMainWindow):
 
         # Table
         self.table = QTableWidget()
-        self.table.setColumnCount(5) # Removed Timestamp Column (6 -> 5)
+        self.table.setColumnCount(5)
         self.table.setHorizontalHeaderLabels(["Name", "Type", "Flowrate", "Pressure", "Temperature"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         
-        # --- Font Style for Headings ---
         header_font = QFont()
         header_font.setBold(True)
         header_font.setPointSize(11)
@@ -283,44 +380,29 @@ class EquipmentApp(QMainWindow):
 
         self.central_stack.addWidget(self.dashboard_page)
 
-    # --- LOGIC ---
-    def login(self):
-        username = self.user_input.text()
-        password = self.pass_input.text()
-        try:
-            res = requests.post(API_URL + "token/", json={"username": username, "password": password})
-            if res.status_code == 200:
-                self.token = res.json()['access']
-                self.central_stack.setCurrentWidget(self.dashboard_page)
-                self.plot_empty_state()
-            else:
-                self.error_label.setText("Invalid credentials")
-        except:
-            self.error_label.setText("Server unreachable")
-
     def logout(self):
-        """Logs out the user and resets the UI."""
         self.token = None
         self.table_data = []
         self.current_distribution = {}
         self.current_summary = {}
         
-        # Clear UI elements
         self.user_input.clear()
         self.pass_input.clear()
         self.error_label.setText("")
         self.table.setRowCount(0)
         self.pdf_btn.hide()
+        self.search_input.clear()
         
-        # Reset Chart
+        # Reset to Login Mode visually
+        if not self.is_login_mode:
+            self.toggle_auth_mode()
+
         self.figure.clear()
         self.canvas.draw()
         
-        # Navigate to Login
         self.central_stack.setCurrentIndex(0)
 
     def load_data_to_ui(self, data):
-        """Helper to load API data into the dashboard UI."""
         try:
             self.current_summary = data.get('summary', {})
             self.current_distribution = data.get('summary', {}).get('type_distribution', {})
@@ -353,23 +435,19 @@ class EquipmentApp(QMainWindow):
         self.table.setRowCount(0)
         self.table.setRowCount(len(data))
         
-        # Flexible key search
         name_keys = ['Name', 'name', 'Equipment', 'EquipmentName', 'Equipment Name']
 
         for i, row in enumerate(data):
-            # Find Name robustly
             name_val = "Unknown"
             for k in name_keys:
                 if k in row:
                     name_val = row[k]
                     break
             
-            # Column 0 is now Name
             item_name = QTableWidgetItem(str(name_val))
-            item_name.setTextAlignment(Qt.AlignCenter) # Center Align
+            item_name.setTextAlignment(Qt.AlignCenter)
             self.table.setItem(i, 0, item_name)
             
-            # Other columns
             vals = [
                 str(row.get('Type', row.get('type',''))),
                 str(row.get('Flowrate', row.get('flow',''))),
@@ -379,11 +457,10 @@ class EquipmentApp(QMainWindow):
             
             for j, val in enumerate(vals):
                 item = QTableWidgetItem(val)
-                item.setTextAlignment(Qt.AlignCenter) # Center Align
+                item.setTextAlignment(Qt.AlignCenter)
                 self.table.setItem(i, j+1, item)
 
     def filter_table(self, text):
-        """Hides rows that don't match the search text."""
         text = text.lower()
         for row in range(self.table.rowCount()):
             match = False
@@ -421,7 +498,7 @@ class EquipmentApp(QMainWindow):
         table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         table.setRowCount(len(history_data))
         table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        table.setEditTriggers(QAbstractItemView.NoEditTriggers) # General read-only setting
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         
         table.setStyleSheet(f"""
             QTableWidget {{ background-color: {t['card']}; gridline-color: {t['border']}; border: none; }}
@@ -436,20 +513,18 @@ class EquipmentApp(QMainWindow):
             except: pass
             
             d_item = QTableWidgetItem(date_str)
-            d_item.setFlags(d_item.flags() & ~Qt.ItemIsEditable) # Specific Read-only
+            d_item.setFlags(d_item.flags() & ~Qt.ItemIsEditable)
             table.setItem(i, 0, d_item)
             
             n_item = QTableWidgetItem(item['file_name'])
-            n_item.setFlags(n_item.flags() & ~Qt.ItemIsEditable) # Specific Read-only
+            n_item.setFlags(n_item.flags() & ~Qt.ItemIsEditable)
             table.setItem(i, 1, n_item)
 
-        # Handle Double Click to Load
         def on_history_double_click(item):
             try:
                 row = item.row()
                 record = history_data[row]
                 
-                # Check if table_data exists (even if empty)
                 t_data = record.get('table_data')
                 
                 if t_data is not None:
@@ -492,7 +567,6 @@ class EquipmentApp(QMainWindow):
                     with open(save_path, 'wb') as f: f.write(res.content)
                     QMessageBox.information(self, "Success", "PDF Successfully Downloaded")
                 else:
-                    # Try to get error message from server
                     try:
                         err_msg = res.json().get('error', 'Unknown Server Error')
                     except:
@@ -502,7 +576,6 @@ class EquipmentApp(QMainWindow):
             except Exception as e:
                 QMessageBox.critical(self, "Error", f"Network or File Error: {str(e)}")
 
-    # --- CHARTS ---
     def plot_empty_state(self):
         self.figure.clear()
         ax = self.figure.add_subplot(111)
@@ -513,7 +586,7 @@ class EquipmentApp(QMainWindow):
 
     def plot_distribution(self, dist):
         self.figure.clear()
-        self.table.clearSelection() # Deselect table when showing distribution
+        self.table.clearSelection()
         
         if not dist: return self.plot_empty_state()
         
@@ -528,12 +601,10 @@ class EquipmentApp(QMainWindow):
 
     def on_row_clicked(self, item):
         row = item.row()
-        clicked_name = self.table.item(row, 0).text() # Column 0 is Name
+        clicked_name = self.table.item(row, 0).text()
         
-        # Robust lookup to find the original record
         record = None
         for r in self.table_data:
-             # Check keys to see if this record matches the clicked name
              r_name = "Unknown"
              for k in ['Name', 'name', 'Equipment', 'EquipmentName', 'Equipment Name']:
                  if k in r:
@@ -561,7 +632,6 @@ class EquipmentApp(QMainWindow):
         colors = [t['accent'], '#ff8055', '#22c55e']
         bars = ax.bar(metrics, vals, color=colors)
         
-        # Find Name for Title
         name = "Unknown"
         for k in ['Name', 'name', 'Equipment', 'EquipmentName', 'Equipment Name']:
             if k in data: name = data[k]; break
