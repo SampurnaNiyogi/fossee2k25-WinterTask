@@ -12,7 +12,7 @@ from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 import matplotlib.pyplot as plt
 
 # --- CONFIGURATION ---
-API_URL = "http://localhost:8000/api/"
+API_URL = "https://fossee2k25-wintertask.onrender.com/api/"
 
 # --- THEMES ---
 THEMES = {
